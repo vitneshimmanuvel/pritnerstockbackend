@@ -126,6 +126,23 @@ router.post('/columns', async (req, res) => {
   }
 });
 
+// Reorder columns via drag & drop
+router.put('/columns/reorder', async (req, res) => {
+  try {
+    const { orderedIds } = req.body;
+    if (!Array.isArray(orderedIds) || !orderedIds.length) {
+      return res.status(400).json({ error: 'orderedIds array is required' });
+    }
+    for (let i = 0; i < orderedIds.length; i++) {
+      await query('UPDATE admin_recharge_columns SET sort_order = $1 WHERE id = $2', [i + 1, orderedIds[i]]);
+    }
+    res.json({ message: 'Reordered' });
+  } catch (err) {
+    console.error('Admin recharge reorder error:', err);
+    res.status(500).json({ error: 'Failed to reorder columns' });
+  }
+});
+
 // Rename / update column
 router.put('/columns/:id', async (req, res) => {
   try {

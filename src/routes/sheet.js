@@ -174,7 +174,7 @@ router.post('/columns', requirePermission('manage_columns'), async (req, res) =>
 
 router.put('/columns/reorder', requirePermission('manage_columns'), async (req, res) => {
   try {
-    const { orderedIds } = req.body;
+    const { orderedIds, orderedKeys, sync_store_ids } = req.body;
     if (!Array.isArray(orderedIds) || !orderedIds.length) {
       return res.status(400).json({ error: 'orderedIds array is required' });
     }
@@ -182,6 +182,22 @@ router.put('/columns/reorder', requirePermission('manage_columns'), async (req, 
     await withTransaction(async (client) => {
       for (let i = 0; i < orderedIds.length; i++) {
         await client.query('UPDATE sheet_columns SET sort_order = $1 WHERE id = $2', [i + 1, orderedIds[i]]);
+      }
+      // If reordering in a combined multi-store sheet, keep sibling store column orders in sync
+      if (
+        Array.isArray(orderedKeys) &&
+        orderedKeys.length &&
+        Array.isArray(sync_store_ids) &&
+        sync_store_ids.length > 1 &&
+        hasPermission(req.user, 'view_all_stores')
+      ) {
+        const sids = sync_store_ids.map((n) => parseInt(n, 10)).filter((n) => Number.isFinite(n) && n > 0);
+        for (let i = 0; i < orderedKeys.length; i++) {
+          await client.query(
+            'UPDATE sheet_columns SET sort_order = $1 WHERE store_id = ANY($2::int[]) AND column_key = $3',
+            [i + 1, sids, orderedKeys[i]]
+          );
+        }
       }
     });
 

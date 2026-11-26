@@ -461,6 +461,132 @@ async function initDb() {
       }
     }
 
+    // One-time migration: add realistic sample customer details into the test shop (or first store) if empty
+    const { rows: demoCustMig } = await client.query(
+      `SELECT key FROM app_migrations WHERE key = 'seed_test_shop_customers_v1'`
+    );
+    if (!demoCustMig.length) {
+      const { rows: testStores } = await client.query(
+        `SELECT id, name FROM stores ORDER BY (LOWER(name) LIKE '%test%' OR LOWER(code) LIKE '%test%') DESC, id DESC LIMIT 1`
+      );
+      if (testStores.length) {
+        const targetStoreId = testStores[0].id;
+        const { rows: existingCust } = await client.query(
+          'SELECT COUNT(*)::int AS c FROM clients WHERE store_id = $1',
+          [targetStoreId]
+        );
+        if (existingCust[0].c === 0) {
+          const sampleCustomers = [
+            {
+              name: 'Karthik Subramanian',
+              phone: '9840123456',
+              dob: '1994-05-14',
+              aadhaar_number: '4821 9034 7712',
+              pan_number: 'BKSPK4821M',
+              ration_card: '333012984512',
+              address: '14 Gandhi Street, T Nagar',
+              notes: 'Regular DMT & mobile recharge customer',
+              extra_details: {
+                father_name: 'Subramanian R',
+                bank_account: 'SBI - 30984512091 / SBIN0001234',
+                eb_service_no: '0412987654',
+                community_category: 'BC',
+                _custom_items: [{ title: 'Driving License', data_type: 'text', value: 'TN0920180045123' }],
+              },
+            },
+            {
+              name: 'Priya Lakshmi',
+              phone: '9840654321',
+              dob: '1997-08-22',
+              aadhaar_number: '6190 4421 8830',
+              pan_number: 'CPLPL6190R',
+              ration_card: '333045671234',
+              address: '22 Anna Salai, Main Market',
+              notes: 'Applied for Income Certificate',
+              extra_details: {
+                father_name: 'Venkatesan S',
+                bank_account: 'IOB - 14090100004512 / IOBA0001409',
+                eb_service_no: '0412334455',
+                community_category: 'MBC',
+                _custom_items: [{ title: 'Voter ID', data_type: 'text', value: 'TNX4512890' }],
+              },
+            },
+            {
+              name: 'Ramesh Kumar',
+              phone: '9789011223',
+              dob: '1989-11-03',
+              aadhaar_number: '7345 1129 6640',
+              pan_number: 'ADKPR7345K',
+              ration_card: '333078912345',
+              address: '8 Temple Road, West Extension',
+              notes: 'Monthly Airtel 859 plan & money transfer',
+              extra_details: {
+                father_name: 'Murugan K',
+                bank_account: 'HDFC - 50100234891234 / HDFC0000412',
+                eb_service_no: '0412778899',
+                community_category: 'General',
+                _custom_items: [],
+              },
+            },
+            {
+              name: 'Anitha Devi',
+              phone: '9444223344',
+              dob: '1992-03-19',
+              aadhaar_number: '5512 8890 3214',
+              pan_number: 'BGFPA5512N',
+              ration_card: '333099887766',
+              address: '45 Bharathi Nagar, Phase 2',
+              notes: 'PVC Aadhaar card & lamination',
+              extra_details: {
+                father_name: 'Selvam P',
+                bank_account: 'Canara - 1290101045912 / CNRB0001290',
+                eb_service_no: '0412556677',
+                community_category: 'SC',
+                _custom_items: [{ title: 'Smart Card Family Head', data_type: 'text', value: 'Selvam P' }],
+              },
+            },
+            {
+              name: 'Suresh Babu',
+              phone: '9003112299',
+              dob: '1986-07-30',
+              aadhaar_number: '8901 2345 6789',
+              pan_number: 'DPRPS8901F',
+              ration_card: '333011223344',
+              address: '71 Station Road, Near Bus Stand',
+              notes: 'Frequent bank transfer & bill payment',
+              extra_details: {
+                father_name: 'Rajan V',
+                bank_account: 'Indian Bank - 6490123456 / IDIB000M012',
+                eb_service_no: '0412990011',
+                community_category: 'BC',
+                _custom_items: [],
+              },
+            },
+          ];
+
+          for (const c of sampleCustomers) {
+            await client.query(
+              `INSERT INTO clients (store_id, name, phone, dob, aadhaar_number, pan_number, ration_card, address, notes, extra_details)
+               VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+              [
+                targetStoreId,
+                c.name,
+                c.phone,
+                c.dob,
+                c.aadhaar_number,
+                c.pan_number,
+                c.ration_card,
+                c.address,
+                c.notes,
+                JSON.stringify(c.extra_details),
+              ]
+            );
+          }
+        }
+        await client.query(`INSERT INTO app_migrations (key) VALUES ('seed_test_shop_customers_v1') ON CONFLICT DO NOTHING`);
+      }
+    }
+
     // Seed starter store, admin, wallets, plans, services & stock only on fresh DB
     const { rows: userCountRows } = await client.query('SELECT COUNT(*)::int AS cnt FROM users');
     if (userCountRows[0].cnt === 0) {
