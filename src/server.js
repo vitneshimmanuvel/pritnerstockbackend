@@ -46,13 +46,13 @@ function ensureDbReady() {
 }
 
 app.get('/', (req, res) => {
-  res.json({ status: 'ok', service: 'Internal System API', timestamp: new Date().toISOString() });
+  res.json({ status: 'ok', service: 'Sterling Enterprises — Internal System API', timestamp: new Date().toISOString() });
 });
 
 app.get('/api/health', async (req, res, next) => {
   try {
     await ensureDbReady();
-    res.json({ status: 'ok', service: 'Internal System API', db: 'ready', timestamp: new Date().toISOString() });
+    res.json({ status: 'ok', service: 'Sterling Enterprises — Internal System API', db: 'ready', timestamp: new Date().toISOString() });
   } catch (err) {
     next(err);
   }
@@ -95,7 +95,7 @@ if (!process.env.VERCEL && require.main === module) {
     .then(() => {
       console.log('Database ready.');
       app.listen(PORT, () => {
-        console.log(`Internal System API running on http://localhost:${PORT}`);
+        console.log(`Sterling Enterprises API running on http://localhost:${PORT}`);
       });
     })
     .catch((err) => {
